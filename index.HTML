@@ -1,0 +1,1118 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Conduit — Futuristic Arrow Maze</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Futuristic Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Orbitron', 'sans-serif'],
+                        hud: ['Rajdhani', 'sans-serif'],
+                        body: ['Space Grotesk', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #1f2b36;
+            color: #e2e8f0;
+            min-height: 100dvh;
+            overflow: hidden;
+        }
+
+        /* Ultra-subtle CRT scanline overlay disabled for clean matte look */
+        .scanlines {
+            display: none;
+        }
+
+        /* Glassmorphic HUD panel */
+        .hud-glass {
+            background: rgba(24, 34, 43, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(143, 174, 200, 0.22);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+        }
+
+        .hud-btn {
+            background: rgba(31, 43, 54, 0.85);
+            border: 1px solid rgba(143, 174, 200, 0.28);
+            transition: all 0.18s ease;
+        }
+
+        .hud-btn:hover {
+            background: rgba(143, 174, 200, 0.16);
+            border-color: rgba(143, 174, 200, 0.6);
+            transform: translateY(-1px);
+        }
+
+        .hud-btn:active {
+            transform: translateY(1px) scale(0.97);
+        }
+
+        /* Plasma energy droplet lives */
+        .plasma-core {
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 0 6px rgba(59, 130, 246, 0.5));
+        }
+
+        .plasma-core.depleted {
+            opacity: 0.22;
+            filter: grayscale(1);
+            transform: scale(0.78);
+        }
+
+        /* Minimalist flat board frame matching slate background */
+        .board-shell {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+        }
+
+        /* Ultra-subtle CRT scanline overlay */
+        .scanlines {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 40;
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(255, 255, 255, 0) 0px,
+                rgba(255, 255, 255, 0) 3px,
+                rgba(0, 240, 255, 0.018) 4px
+            );
+        }
+
+        /* Glassmorphic HUD panel */
+        .hud-glass {
+            background: rgba(10, 16, 30, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 240, 255, 0.18);
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+
+        .hud-btn {
+            background: rgba(15, 23, 42, 0.75);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            transition: all 0.18s ease;
+        }
+
+        .hud-btn:hover {
+            background: rgba(0, 240, 255, 0.14);
+            border-color: rgba(0, 240, 255, 0.65);
+            box-shadow: 0 0 14px rgba(0, 240, 255, 0.28);
+            transform: translateY(-1px);
+        }
+
+        .hud-btn:active {
+            transform: translateY(1px) scale(0.97);
+        }
+
+        /* Plasma energy droplet lives */
+        .plasma-core {
+            transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.75));
+        }
+
+        .plasma-core.depleted {
+            opacity: 0.22;
+            filter: grayscale(1);
+            transform: scale(0.78);
+        }
+
+        /* Board frame */
+        .board-shell {
+            background: rgba(8, 13, 25, 0.85);
+            border: 1px solid rgba(0, 240, 255, 0.22);
+            box-shadow:
+                0 0 40px rgba(0, 240, 255, 0.08),
+                inset 0 0 32px rgba(0, 0, 0, 0.75),
+                0 20px 60px rgba(0, 0, 0, 0.65);
+        }
+
+        @keyframes boardShake {
+            0%, 100% { transform: translate(0, 0); }
+            18% { transform: translate(-7px, 2px); }
+            36% { transform: translate(7px, -2px); }
+            54% { transform: translate(-5px, -1px); }
+            72% { transform: translate(5px, 1px); }
+        }
+
+        .shake {
+            animation: boardShake 0.32s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+        }
+
+        .neon-text {
+            text-shadow: 0 0 12px rgba(0, 240, 255, 0.6);
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between h-dvh w-screen px-2 py-2 sm:px-4 sm:py-3 font-body">
+    <div class="scanlines"></div>
+
+    <!-- Main Interactive Canvas Board -->
+    <main class="flex-1 w-full flex items-center justify-center min-h-0 py-1 z-10">
+        <div id="boardShell" class="board-shell relative rounded-2xl p-2 sm:p-3 flex items-center justify-center w-full aspect-square max-w-[min(100vw-16px,100dvh-130px)]">
+            <canvas id="gameCanvas" class="w-full h-full block cursor-pointer touch-none rounded-xl"></canvas>
+        </div>
+    </main>
+
+    <!-- Native Ad Space -->
+    <aside id="nativeAdSlot" aria-label="Advertisement" class="w-full max-w-xl shrink-0 z-10 pt-2">
+        <div class="hud-glass rounded-xl px-4 py-3 flex items-center justify-between gap-3 min-h-[72px] sm:min-h-[84px] border border-cyan-400/20">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-11 h-11 sm:w-12 sm:h-12 shrink-0 rounded-lg bg-slate-900/80 border border-cyan-400/25 flex items-center justify-center text-[10px] font-hud uppercase tracking-wider text-cyan-300/70">
+                    AD
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] font-hud uppercase tracking-widest px-1.5 py-0.5 rounded bg-cyan-400/15 text-cyan-300 border border-cyan-400/30 leading-none">Sponsored</span>
+                        <p class="text-xs sm:text-sm font-hud font-semibold text-slate-200 truncate">Native Ad Space</p>
+                    </div>
+                    <p class="text-[11px] text-slate-400 truncate mt-0.5">Reserved container for native advertisement unit</p>
+                </div>
+            </div>
+            <div class="shrink-0 hidden sm:block">
+                <span class="text-[10px] font-hud uppercase tracking-widest px-3 py-1.5 rounded-lg border border-cyan-400/30 text-cyan-300/90 bg-cyan-400/10">
+                    Ad Slot
+                </span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Sector Selection Modal -->
+    <div id="sectorModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="hud-glass rounded-3xl p-6 max-w-md w-full border border-cyan-400/30">
+            <div class="flex items-center justify-between mb-5">
+                <div>
+                    <h2 class="font-display font-bold text-xl text-white tracking-wider">SELECT SECTOR</h2>
+                    <p class="text-xs font-hud tracking-widest uppercase text-cyan-400/80 mt-0.5">100% Solvable Circuit Grids</p>
+                </div>
+                <button id="closeSectorModal" class="hud-btn p-2 rounded-xl text-slate-300">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <path d="M18 6L6 18M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+            <div id="sectorGrid" class="grid grid-cols-2 gap-3">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="victoryModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="hud-glass rounded-3xl p-7 max-w-sm w-full text-center border border-emerald-400/40 shadow-[0_0_50px_rgba(0,255,163,0.18)]">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-emerald-400/15 border border-emerald-400/40 flex items-center justify-center">
+                <svg class="w-9 h-9 text-emerald-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+            </div>
+            <h2 class="font-display font-bold text-2xl text-white tracking-wider mb-1">SECTOR CLEARED</h2>
+            <p id="victorySub" class="font-hud text-sm tracking-widest uppercase text-emerald-300 mb-6">All conduits extracted cleanly</p>
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="bg-slate-900/70 border border-white/10 rounded-xl py-2.5">
+                    <div class="text-[10px] font-hud uppercase tracking-widest text-slate-400">Moves</div>
+                    <div id="victoryMoves" class="font-display font-bold text-lg text-cyan-300">0</div>
+                </div>
+                <div class="bg-slate-900/70 border border-white/10 rounded-xl py-2.5">
+                    <div class="text-[10px] font-hud uppercase tracking-widest text-slate-400">Cores Left</div>
+                    <div id="victoryLives" class="font-display font-bold text-lg text-emerald-300">3/3</div>
+                </div>
+            </div>
+            <div class="flex gap-3">
+                <button id="victoryRetryBtn" class="hud-btn flex-1 py-3 rounded-xl font-hud font-bold uppercase tracking-widest text-sm text-slate-200">
+                    Replay
+                </button>
+                <button id="nextSectorBtn" class="flex-1 py-3 rounded-xl font-hud font-bold uppercase tracking-widest text-sm bg-cyan-400 hover:bg-cyan-300 text-slate-950 shadow-[0_0_20px_rgba(0,240,255,0.45)] transition-all">
+                    Next Sector
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="gameOverModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="hud-glass rounded-3xl p-7 max-w-sm w-full text-center border border-rose-500/45 shadow-[0_0_50px_rgba(255,51,102,0.22)]">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-rose-500/15 border border-rose-500/45 flex items-center justify-center">
+                <svg class="w-9 h-9 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+            </div>
+            <h2 class="font-display font-bold text-2xl text-white tracking-wider mb-1">ENERGY DEPLETED</h2>
+            <p class="font-hud text-sm tracking-widest uppercase text-rose-300 mb-6">Circuit collision overload</p>
+            <button id="gameOverRetryBtn" class="w-full py-3.5 rounded-xl font-hud font-bold uppercase tracking-widest text-sm bg-rose-500 hover:bg-rose-400 text-white shadow-[0_0_24px_rgba(255,51,102,0.45)] transition-all">
+                Reboot Sector
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Web Audio API Sci-Fi Synthesizer
+         */
+        class SynthAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            ensure() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggle() {
+                this.muted = !this.muted;
+                return !this.muted;
+            }
+
+            playLaunch() {
+                if (this.muted) return;
+                this.ensure();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(240, now);
+                osc.frequency.exponentialRampToValueAtTime(980, now + 0.18);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.16, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.24);
+            }
+
+            playBlocked() {
+                if (this.muted) return;
+                this.ensure();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(145, now);
+                osc.frequency.linearRampToValueAtTime(62, now + 0.16);
+
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.22);
+            }
+
+            playHint() {
+                if (this.muted) return;
+                this.ensure();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(660, now);
+                osc.frequency.setValueAtTime(880, now + 0.07);
+
+                gain.gain.setValueAtTime(0.09, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+
+            playVictory() {
+                if (this.muted) return;
+                this.ensure();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const chord = [440, 554.37, 659.25, 880, 1108.73];
+                chord.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.065);
+                    gain.gain.setValueAtTime(0.001, now + i * 0.065);
+                    gain.gain.linearRampToValueAtTime(0.12, now + i * 0.065 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.065 + 0.6);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.065);
+                    osc.stop(now + i * 0.065 + 0.65);
+                });
+            }
+        }
+
+        const audio = new SynthAudio();
+
+        // Uniform muted ice-blue palette matching the reference image
+        const CONDUIT_COLORS = [
+            '#8faec8',
+        ];
+
+        // Sector configurations (escalating difficulty up to Sector 50)
+        const SECTORS = [
+            { id: 0, label: 'SECTOR 01', size: 8,  maxLen: 12, minLen: 4, targetFill: 0.96, seed: 101 },
+            { id: 1, label: 'SECTOR 02', size: 9,  maxLen: 15, minLen: 4, targetFill: 0.96, seed: 202 },
+            { id: 2, label: 'SECTOR 03', size: 10, maxLen: 18, minLen: 5, targetFill: 0.97, seed: 303 },
+            { id: 3, label: 'SECTOR 04', size: 12, maxLen: 22, minLen: 5, targetFill: 0.97, seed: 404 },
+            { id: 4, label: 'SECTOR 05', size: 14, maxLen: 26, minLen: 5, targetFill: 0.98, seed: 505 },
+            { id: 5, label: 'SECTOR 06', size: 16, maxLen: 30, minLen: 6, targetFill: 0.98, seed: 606 },
+            { id: 6, label: 'SECTOR 07', size: 18, maxLen: 34, minLen: 6, targetFill: 0.98, seed: 707 },
+            { id: 7, label: 'SECTOR 08', size: 20, maxLen: 38, minLen: 6, targetFill: 0.99, seed: 808 },
+            { id: 8, label: 'SECTOR 09', size: 22, maxLen: 42, minLen: 6, targetFill: 0.99, seed: 909 },
+            { id: 9, label: 'SECTOR 50', size: 24, maxLen: 48, minLen: 7, targetFill: 0.99, seed: 5050 },
+        ];
+
+        // Seeded PRNG for deterministic, crisp levels
+        function createRNG(seed) {
+            let s = seed >>> 0;
+            return () => {
+                s = (s * 1664525 + 1013904223) >>> 0;
+                return s / 4294967296;
+            };
+        }
+
+        const DIRS = [
+            { dr: -1, dc: 0 }, // Up
+            { dr: 0, dc: 1 },  // Right
+            { dr: 1, dc: 0 },  // Down
+            { dr: 0, dc: -1 }, // Left
+        ];
+
+        /**
+         * Constructive Reverse-Order Level Generator.
+         * Guarantees 100% solvability by verifying at least one arrow can exit on every step
+         * and using iterative pruning if needed.
+         */
+        function generateSolvableLevel(cfg) {
+            const N = cfg.size;
+            let bestArrows = [];
+            let bestScore = -1;
+            const sessionSalt = Math.floor(Math.random() * 100000);
+
+            for (let attempt = 0; attempt < 90; attempt++) {
+                const rand = createRNG(cfg.seed + sessionSalt + attempt * 97);
+                const occupied = Array.from({ length: N }, () => Array(N).fill(-1));
+                const arrows = [];
+
+                // Helper with per-arrow randomized turn bias so paths never form a uniform repeating pattern
+                function pickNextStep(r, c, prevDir, turnBias) {
+                    const candidates = [];
+                    for (let d = 0; d < 4; d++) {
+                        const nr = r + DIRS[d].dr;
+                        const nc = c + DIRS[d].dc;
+                        if (nr >= 0 && nr < N && nc >= 0 && nc < N && occupied[nr][nc] === -1) {
+                            // Randomly jitter weights per step to break symmetry and create uneven organic mazes
+                            const jitter = 0.5 + rand() * 1.4;
+                            const weight = (d === prevDir ? (1 / turnBias) : turnBias) * jitter;
+                            candidates.push({ d, nr, nc, weight });
+                        }
+                    }
+                    if (candidates.length === 0) return null;
+                    const total = candidates.reduce((acc, item) => acc + item.weight, 0);
+                    let roll = rand() * total;
+                    for (const item of candidates) {
+                        roll -= item.weight;
+                        if (roll <= 0) return item;
+                    }
+                    return candidates[candidates.length - 1];
+                }
+
+                // Collect all cells and shuffle them
+                const allCells = [];
+                for (let r = 0; r < N; r++) {
+                    for (let c = 0; c < N; c++) allCells.push({ r, c });
+                }
+                for (let i = allCells.length - 1; i > 0; i--) {
+                    const j = Math.floor(rand() * (i + 1));
+                    [allCells[i], allCells[j]] = [allCells[j], allCells[i]];
+                }
+
+                let idCounter = 0;
+                for (const start of allCells) {
+                    if (occupied[start.r][start.c] !== -1) continue;
+
+                    const path = [{ r: start.r, c: start.c }];
+                    occupied[start.r][start.c] = idCounter;
+
+                    // Skew lengths unevenly: mix of short hooks, medium bends, and long winding snakes
+                    const lengthRoll = rand();
+                    const targetLen = lengthRoll < 0.35
+                        ? Math.max(3, Math.floor(cfg.minLen * 0.75) + Math.floor(rand() * 3))
+                        : cfg.minLen + Math.floor(rand() * (cfg.maxLen - cfg.minLen + 1));
+                    // Vary turn tendency per arrow so some coil tightly while others cut across
+                    const turnBias = 0.8 + rand() * 4.5;
+                    let prevDir = -1;
+
+                    while (path.length < targetLen) {
+                        const tail = path[path.length - 1];
+                        const next = pickNextStep(tail.r, tail.c, prevDir, turnBias);
+                        if (!next) break;
+                        path.push({ r: next.nr, c: next.nc });
+                        occupied[next.nr][next.nc] = idCounter;
+                        prevDir = next.d;
+                    }
+
+                    if (path.length >= 3) {
+                        const head = path[path.length - 1];
+                        const neck = path[path.length - 2];
+                        const dr = head.r - neck.r;
+                        const dc = head.c - neck.c;
+                        arrows.push({
+                            id: idCounter,
+                            points: path, // index 0 = tail, last = arrowhead
+                            dir: { dr, dc },
+                            color: CONDUIT_COLORS[Math.floor(rand() * CONDUIT_COLORS.length)],
+                            state: 'idle', // idle | exiting | blocked
+                            exitProgress: 0,
+                            blockedProgress: 0,
+                            hintPulse: 0,
+                        });
+                        idCounter++;
+                    } else {
+                        for (const pt of path) occupied[pt.r][pt.c] = -1;
+                    }
+                }
+
+                // Prune any deadlocked cycle so the base set is 100% solvable
+                let solvable = extractSolvableSubset(arrows, N);
+
+                // Gap-filling pass: pack remaining empty cells with curved (3-cell L/U) solvable arrows
+                const occ2 = Array.from({ length: N }, () => Array(N).fill(-1));
+                solvable.forEach(a => a.points.forEach(pt => { occ2[pt.r][pt.c] = a.id; }));
+                let nextId = solvable.length;
+
+                for (let r = 0; r < N; r++) {
+                    for (let c = 0; c < N; c++) {
+                        if (occ2[r][c] !== -1) continue;
+                        let placed = false;
+                        for (let d1 = 0; d1 < 4 && !placed; d1++) {
+                            const r1 = r + DIRS[d1].dr;
+                            const c1 = c + DIRS[d1].dc;
+                            if (r1 < 0 || r1 >= N || c1 < 0 || c1 >= N || occ2[r1][c1] !== -1) continue;
+
+                            for (let d2 = 0; d2 < 4 && !placed; d2++) {
+                                if (d2 === d1) continue; // force a bend, never straight
+                                const r2 = r1 + DIRS[d2].dr;
+                                const c2 = c1 + DIRS[d2].dc;
+                                if (r2 < 0 || r2 >= N || c2 < 0 || c2 >= N || (r2 === r && c2 === c) || occ2[r2][c2] !== -1) continue;
+
+                                // Check if this 3-cell curved arrow can exit cleanly
+                                let cr = r2 + DIRS[d2].dr;
+                                let cc = c2 + DIRS[d2].dc;
+                                let clear = true;
+                                while (cr >= 0 && cr < N && cc >= 0 && cc < N) {
+                                    if (occ2[cr][cc] !== -1) { clear = false; break; }
+                                    cr += DIRS[d2].dr;
+                                    cc += DIRS[d2].dc;
+                                }
+                                if (clear) {
+                                    occ2[r][c] = nextId;
+                                    occ2[r1][c1] = nextId;
+                                    occ2[r2][c2] = nextId;
+                                    solvable.push({
+                                        id: nextId,
+                                        points: [{ r, c }, { r: r1, c: c1 }, { r: r2, c: c2 }],
+                                        dir: { dr: DIRS[d2].dr, dc: DIRS[d2].dc },
+                                        color: CONDUIT_COLORS[nextId % CONDUIT_COLORS.length],
+                                        state: 'idle',
+                                        exitProgress: 0,
+                                        blockedProgress: 0,
+                                        hintPulse: 0,
+                                    });
+                                    nextId++;
+                                    placed = true;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Score heavily by turn count and grid density for maximum complexity
+                const cellCount = solvable.reduce((sum, a) => sum + a.points.length, 0);
+                let turnCount = 0;
+                for (const a of solvable) {
+                    for (let i = 2; i < a.points.length; i++) {
+                        const dr1 = a.points[i - 1].r - a.points[i - 2].r;
+                        const dc1 = a.points[i - 1].c - a.points[i - 2].c;
+                        const dr2 = a.points[i].r - a.points[i - 1].r;
+                        const dc2 = a.points[i].c - a.points[i - 1].c;
+                        if (dr1 !== dr2 || dc1 !== dc2) turnCount++;
+                    }
+                }
+                const score = cellCount + turnCount * 2.5;
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestArrows = solvable;
+                }
+                if (cellCount >= N * N * cfg.targetFill && turnCount >= N * 2.2) break;
+            }
+
+            return bestArrows;
+        }
+
+        /**
+         * Simulates solving the grid and removes any deadlock-causing conduits so 100% solvability is guaranteed.
+         */
+        function extractSolvableSubset(rawArrows, N) {
+            let active = rawArrows.map(a => ({ ...a, removed: false }));
+
+            function buildOcc(list) {
+                const occ = Array.from({ length: N }, () => Array(N).fill(-1));
+                for (const a of list) {
+                    if (a.removed) continue;
+                    for (const pt of a.points) occ[pt.r][pt.c] = a.id;
+                }
+                return occ;
+            }
+
+            function canExit(arrow, occ) {
+                const head = arrow.points[arrow.points.length - 1];
+                let r = head.r + arrow.dir.dr;
+                let c = head.c + arrow.dir.dc;
+                while (r >= 0 && r < N && c >= 0 && c < N) {
+                    if (occ[r][c] !== -1) return false;
+                    r += arrow.dir.dr;
+                    c += arrow.dir.dc;
+                }
+                return true;
+            }
+
+            // Greedy elimination; if stuck, drop the arrow with the fewest blockers and re-verify
+            let progress = true;
+            while (progress) {
+                progress = false;
+                const occ = buildOcc(active);
+                for (const a of active) {
+                    if (!a.removed && canExit(a, occ)) {
+                        a.removed = true;
+                        progress = true;
+                    }
+                }
+            }
+
+            // Keep only the arrows that were genuinely solvable without deadlock
+            const solvedIds = new Set(active.filter(a => a.removed).map(a => a.id));
+            return rawArrows
+                .filter(a => solvedIds.has(a.id))
+                .map((a, idx) => ({
+                    ...a,
+                    id: idx,
+                    color: CONDUIT_COLORS[idx % CONDUIT_COLORS.length],
+                    state: 'idle',
+                    exitProgress: 0,
+                    blockedProgress: 0,
+                    hintPulse: 0,
+                }));
+        }
+
+        // Game State
+        let currentSectorIdx = 0;
+        let completedSectors = new Set();
+        let gridSize = 6;
+        let arrows = [];
+        let lives = 3;
+        let moves = 0;
+        let hoveredId = -1;
+        let particles = [];
+        let lastTime = performance.now();
+
+        // Canvas setup
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const boardShell = document.getElementById('boardShell');
+
+        // UI Elements
+        const sectorTitle = document.getElementById('sectorTitle');
+        const livesContainer = document.getElementById('livesContainer');
+        const remainingCountEl = document.getElementById('remainingCount');
+        const sectorModal = document.getElementById('sectorModal');
+        const sectorGrid = document.getElementById('sectorGrid');
+        const victoryModal = document.getElementById('victoryModal');
+        const victoryMovesEl = document.getElementById('victoryMoves');
+        const victoryLivesEl = document.getElementById('victoryLives');
+        const gameOverModal = document.getElementById('gameOverModal');
+
+        function resizeCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+            canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function getMetrics() {
+            const rect = canvas.getBoundingClientRect();
+            const size = Math.min(rect.width, rect.height);
+            const pad = Math.max(14, size * 0.045);
+            const inner = size - pad * 2;
+            const cell = inner / gridSize;
+            return { size, pad, inner, cell };
+        }
+
+        function gridToPixel(r, c, m) {
+            return {
+                x: m.pad + (c + 0.5) * m.cell,
+                y: m.pad + (r + 0.5) * m.cell
+            };
+        }
+
+        function loadSector(idx) {
+            currentSectorIdx = idx;
+            const cfg = SECTORS[idx];
+            gridSize = cfg.size;
+            arrows = generateSolvableLevel(cfg);
+            lives = 3;
+            moves = 0;
+            hoveredId = -1;
+            particles = [];
+
+            if (sectorTitle) sectorTitle.textContent = cfg.label;
+            renderLives();
+            updateRemaining();
+            hideAllModals();
+            resizeCanvas();
+        }
+
+        function renderLives() {
+            if (!livesContainer) return;
+            livesContainer.innerHTML = '';
+            for (let i = 0; i < 3; i++) {
+                const depleted = i >= lives;
+                const el = document.createElement('div');
+                el.className = `plasma-core ${depleted ? 'depleted' : ''}`;
+                el.innerHTML = `
+                    <svg class="w-6 h-7" viewBox="0 0 24 28" fill="none">
+                        <path d="M12 2C12 2 3 12.2 3 18.5C3 23.2 7 26.5 12 26.5C17 26.5 21 23.2 21 18.5C21 12.2 12 2 12 2Z"
+                              fill="url(#plasmaGrad)" stroke="#7dd3fc" stroke-width="1.2"/>
+                        <defs>
+                            <linearGradient id="plasmaGrad" x1="12" y1="2" x2="12" y2="26.5" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#00f0ff"/>
+                                <stop offset="1" stop-color="#2563eb"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                `;
+                livesContainer.appendChild(el);
+            }
+        }
+
+        function updateRemaining() {
+            if (!remainingCountEl) return;
+            const left = arrows.filter(a => a.state === 'idle' || a.state === 'blocked').length;
+            remainingCountEl.textContent = left;
+        }
+
+        function hideAllModals() {
+            sectorModal.classList.add('hidden');
+            victoryModal.classList.add('hidden');
+            gameOverModal.classList.add('hidden');
+        }
+
+        function buildSectorMenu() {
+            sectorGrid.innerHTML = '';
+            SECTORS.forEach((s, idx) => {
+                const done = completedSectors.has(idx);
+                const btn = document.createElement('button');
+                btn.className = `hud-btn p-4 rounded-2xl text-left flex flex-col gap-1 ${idx === currentSectorIdx ? 'border-cyan-400 bg-cyan-400/10' : ''}`;
+                btn.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="font-display font-bold text-sm text-white">${s.label}</span>
+                        ${done ? '<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>' : ''}
+                    </div>
+                    <span class="font-hud text-xs uppercase tracking-widest text-cyan-300/80">${s.size}×${s.size} Grid</span>
+                `;
+                btn.addEventListener('click', () => loadSector(idx));
+                sectorGrid.appendChild(btn);
+            });
+        }
+
+        function checkExitClear(arrow) {
+            const head = arrow.points[arrow.points.length - 1];
+            let r = head.r + arrow.dir.dr;
+            let c = head.c + arrow.dir.dc;
+            while (r >= 0 && r < gridSize && c >= 0 && c < gridSize) {
+                for (const other of arrows) {
+                    if (other.id === arrow.id || other.state === 'exiting' || other.state === 'gone') continue;
+                    if (other.points.some(pt => pt.r === r && pt.c === c)) {
+                        return { clear: false, blockerCell: { r, c } };
+                    }
+                }
+                r += arrow.dir.dr;
+                c += arrow.dir.dc;
+            }
+            return { clear: true, blockerCell: null };
+        }
+
+        function spawnSparks(x, y, color, count = 14) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 40 + Math.random() * 140;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1,
+                    decay: 1.8 + Math.random() * 1.4,
+                    size: 1.8 + Math.random() * 2.5,
+                    color
+                });
+            }
+        }
+
+        function triggerTap(px, py) {
+            if (lives <= 0) return;
+            const m = getMetrics();
+            const c = Math.floor((px - m.pad) / m.cell);
+            const r = Math.floor((py - m.pad) / m.cell);
+            if (r < 0 || r >= gridSize || c < 0 || c >= gridSize) return;
+
+            const target = arrows.find(a =>
+                (a.state === 'idle' || a.state === 'blocked') &&
+                a.points.some(pt => pt.r === r && pt.c === c)
+            );
+            if (!target) return;
+
+            // Clear hint pulse on interaction
+            arrows.forEach(a => a.hintPulse = 0);
+
+            const check = checkExitClear(target);
+            if (check.clear) {
+                target.state = 'exiting';
+                target.exitProgress = 0;
+                moves++;
+                audio.playLaunch();
+
+                const headPx = gridToPixel(target.points[target.points.length - 1].r, target.points[target.points.length - 1].c, m);
+                spawnSparks(headPx.x, headPx.y, target.color, 12);
+                updateRemaining();
+
+                // Check victory once all arrows are exiting or gone
+                const remaining = arrows.filter(a => a.state === 'idle' || a.state === 'blocked').length;
+                if (remaining === 0) {
+                    setTimeout(() => {
+                        completedSectors.add(currentSectorIdx);
+                        audio.playVictory();
+                        victoryMovesEl.textContent = moves;
+                        victoryLivesEl.textContent = `${lives}/3`;
+                        victoryModal.classList.remove('hidden');
+                    }, 520);
+                }
+            } else {
+                target.state = 'blocked';
+                target.blockedProgress = 1;
+                lives = Math.max(0, lives - 1);
+                renderLives();
+                audio.playBlocked();
+
+                // Screen shake
+                boardShell.classList.remove('shake');
+                void boardShell.offsetWidth;
+                boardShell.classList.add('shake');
+
+                const hitPx = gridToPixel(check.blockerCell.r, check.blockerCell.c, m);
+                spawnSparks(hitPx.x, hitPx.y, '#ff3366', 18);
+
+                if (lives <= 0) {
+                    setTimeout(() => {
+                        gameOverModal.classList.remove('hidden');
+                    }, 420);
+                }
+            }
+        }
+
+        function updatePointerHover(px, py) {
+            const m = getMetrics();
+            const c = Math.floor((px - m.pad) / m.cell);
+            const r = Math.floor((py - m.pad) / m.cell);
+            if (r < 0 || r >= gridSize || c < 0 || c >= gridSize) {
+                hoveredId = -1;
+                return;
+            }
+            const found = arrows.find(a => a.state === 'idle' && a.points.some(pt => pt.r === r && pt.c === c));
+            hoveredId = found ? found.id : -1;
+        }
+
+        // Pointer events
+        canvas.addEventListener('pointermove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            updatePointerHover(e.clientX - rect.left, e.clientY - rect.top);
+        });
+        canvas.addEventListener('pointerleave', () => hoveredId = -1);
+        canvas.addEventListener('pointerdown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            triggerTap(e.clientX - rect.left, e.clientY - rect.top);
+        });
+
+        // Buttons (guarded since top HUD was removed)
+        document.getElementById('sectorMenuBtn')?.addEventListener('click', () => {
+            buildSectorMenu();
+            sectorModal.classList.remove('hidden');
+        });
+        document.getElementById('closeSectorModal')?.addEventListener('click', () => sectorModal.classList.add('hidden'));
+        document.getElementById('resetBtn')?.addEventListener('click', () => loadSector(currentSectorIdx));
+        document.getElementById('victoryRetryBtn')?.addEventListener('click', () => loadSector(currentSectorIdx));
+        document.getElementById('gameOverRetryBtn')?.addEventListener('click', () => loadSector(currentSectorIdx));
+        document.getElementById('nextSectorBtn')?.addEventListener('click', () => {
+            loadSector((currentSectorIdx + 1) % SECTORS.length);
+        });
+
+        document.getElementById('muteBtn')?.addEventListener('click', () => {
+            const on = audio.toggle();
+            document.getElementById('audioOnIcon')?.classList.toggle('hidden', !on);
+            document.getElementById('audioOffIcon')?.classList.toggle('hidden', on);
+        });
+
+        // Fullscreen toggle
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const fsEnterIcon = document.getElementById('fsEnterIcon');
+        const fsExitIcon = document.getElementById('fsExitIcon');
+
+        fullscreenBtn?.addEventListener('click', async () => {
+            try {
+                if (!document.fullscreenElement) {
+                    await document.documentElement.requestFullscreen();
+                } else {
+                    await document.exitFullscreen();
+                }
+            } catch (err) {
+                // Fullscreen API may be restricted in some embedded previews
+            }
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+            const isFs = Boolean(document.fullscreenElement);
+            fsEnterIcon?.classList.toggle('hidden', isFs);
+            fsExitIcon?.classList.toggle('hidden', !isFs);
+            resizeCanvas();
+        });
+
+        document.getElementById('hintBtn')?.addEventListener('click', () => {
+            const candidates = arrows.filter(a => a.state === 'idle' && checkExitClear(a).clear);
+            if (candidates.length > 0) {
+                arrows.forEach(a => a.hintPulse = 0);
+                const pick = candidates[Math.floor(Math.random() * candidates.length)];
+                pick.hintPulse = 2.6;
+                audio.playHint();
+            }
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+
+        /**
+         * Draw a single clean minimalist arrow path matching the reference image
+         */
+        function drawArrow(arrow, m, dt) {
+            if (arrow.state === 'gone') return;
+
+            let pts = arrow.points.map(p => gridToPixel(p.r, p.c, m));
+            let offsetX = 0;
+            let offsetY = 0;
+            let alpha = 1;
+            let strokeColor = '#8faec8';
+            let lineWidth = Math.max(2, m.cell * 0.16);
+            let headAngle = Math.atan2(arrow.dir.dr, arrow.dir.dc);
+
+            if (arrow.state === 'exiting') {
+                arrow.exitProgress += dt * 2.4;
+
+                // Extend the conduit's path straight out from its arrowhead along its exit vector
+                const head = pts[pts.length - 1];
+                const totalSegs = pts.length - 1;
+                const extendLen = m.size * 1.35;
+                const extPts = [
+                    ...pts,
+                    {
+                        x: head.x + arrow.dir.dc * extendLen,
+                        y: head.y + arrow.dir.dr * extendLen
+                    }
+                ];
+
+                // Build cumulative arc-length table for smooth curving/slithering
+                const cumLen = [0];
+                for (let i = 1; i < extPts.length; i++) {
+                    const dx = extPts[i].x - extPts[i - 1].x;
+                    const dy = extPts[i].y - extPts[i - 1].y;
+                    cumLen.push(cumLen[i - 1] + Math.hypot(dx, dy));
+                }
+                const arrowLen = cumLen[totalSegs];
+                const maxTravel = cumLen[cumLen.length - 1] - arrowLen;
+
+                // Eased travel distance along the winding path + exit ray
+                const travel = Math.pow(arrow.exitProgress, 1.35) * (arrowLen + m.size * 0.65);
+                const tailDist = travel;
+                const headDist = travel + arrowLen;
+
+                // Helper to interpolate a point at a given distance along extPts
+                function sampleAt(dist) {
+                    const clamped = Math.max(0, Math.min(dist, cumLen[cumLen.length - 1]));
+                    for (let i = 1; i < extPts.length; i++) {
+                        if (clamped <= cumLen[i]) {
+                            const segLen = cumLen[i] - cumLen[i - 1] || 1;
+                            const t = (clamped - cumLen[i - 1]) / segLen;
+                            return {
+                                x: extPts[i - 1].x + (extPts[i].x - extPts[i - 1].x) * t,
+                                y: extPts[i - 1].y + (extPts[i].y - extPts[i - 1].y) * t
+                            };
+                        }
+                    }
+                    return extPts[extPts.length - 1];
+                }
+
+                // Build the new curved/slithering polyline window [tailDist .. headDist]
+                const newPts = [sampleAt(tailDist)];
+                for (let i = 1; i < extPts.length - 1; i++) {
+                    if (cumLen[i] > tailDist && cumLen[i] < headDist) {
+                        newPts.push(extPts[i]);
+                    }
+                }
+                newPts.push(sampleAt(headDist));
+                pts = newPts;
+
+                // Fade out smoothly as the tail clears the board
+                if (tailDist > arrowLen * 0.85) {
+                    alpha = Math.max(0, 1 - (tailDist - arrowLen * 0.85) / (m.size * 0.55));
+                }
+
+                if (tailDist >= maxTravel || alpha <= 0.01) {
+                    arrow.state = 'gone';
+                    return;
+                }
+            } else if (arrow.state === 'blocked') {
+                arrow.blockedProgress -= dt * 3.4;
+                if (arrow.blockedProgress <= 0) {
+                    arrow.state = 'idle';
+                    arrow.blockedProgress = 0;
+                } else {
+                    const bump = Math.sin(arrow.blockedProgress * Math.PI) * (m.cell * 0.28);
+                    offsetX = arrow.dir.dc * bump;
+                    offsetY = arrow.dir.dr * bump;
+                    strokeColor = '#f87171';
+                }
+            }
+
+            if (arrow.hintPulse > 0) {
+                arrow.hintPulse = Math.max(0, arrow.hintPulse - dt);
+                strokeColor = '#fde047';
+                lineWidth *= 1.2;
+            } else if (arrow.id === hoveredId && arrow.state === 'idle') {
+                strokeColor = '#c2d8ea';
+            }
+
+            ctx.save();
+            ctx.translate(offsetX, offsetY);
+            ctx.globalAlpha = alpha;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Clean flat arrow path (no glow, no inner white core)
+            ctx.strokeStyle = strokeColor;
+            ctx.shadowBlur = 0;
+            ctx.lineWidth = lineWidth;
+
+            ctx.beginPath();
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length; i++) {
+                ctx.lineTo(pts[i].x, pts[i].y);
+            }
+            ctx.stroke();
+
+            // Clean triangular arrowhead
+            const head = pts[pts.length - 1];
+            const headLen = Math.max(6, m.cell * 0.34);
+
+            ctx.save();
+            ctx.translate(head.x, head.y);
+            ctx.rotate(headAngle);
+            ctx.fillStyle = strokeColor;
+            ctx.beginPath();
+            ctx.moveTo(headLen * 0.85, 0);
+            ctx.lineTo(-headLen * 0.45, -headLen * 0.55);
+            ctx.lineTo(-headLen * 0.45, headLen * 0.55);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        function render(now) {
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+
+            const rect = canvas.getBoundingClientRect();
+            const m = getMetrics();
+            ctx.clearRect(0, 0, rect.width, rect.height);
+
+            // Draw clean arrows on solid matte slate background
+            for (const a of arrows) {
+                drawArrow(a, m, dt);
+            }
+
+            // Draw & update particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= p.decay * dt;
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            requestAnimationFrame(render);
+        }
+
+        // Start game on load
+        window.onload = () => {
+            loadSector(0);
+            requestAnimationFrame(render);
+        };
+    </script>
+</body>
+</html>
